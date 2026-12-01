@@ -236,3 +236,52 @@ select:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+.print-only {
+  display: none !important;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #141526 !important;
+  }
+
+  .app-outer-padding,
+  .app-shell-frame,
+  .shell-main,
+  .shell-content {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .violet-rail,
+  .shell-topbar,
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .bento-panel,
+  .glass-card,
+  .elevated-card {
+    box-shadow: none !important;
+    border: 1px solid #d5d7e6 !important;
+    break-inside: avoid;
+  }
+}

@@ -59,9 +59,15 @@ export interface CourseAttendanceRecord {
   attendance_pct: number;
 }
 
+export interface CourseSession {
+  id: number;
+  session_date: string;
+  topic: string;
+}
+
 export interface CourseAttendanceResponse {
   date: string;
-  sessions: string[];
+  sessions: CourseSession[];
   records: CourseAttendanceRecord[];
 }
 

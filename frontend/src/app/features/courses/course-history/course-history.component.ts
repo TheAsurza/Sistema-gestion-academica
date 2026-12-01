@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -9,10 +9,32 @@ import { CourseService } from '../../../core/services/course.service';
 @Component({
   selector: 'app-course-history',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, RouterLink],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink],
   template: `
     <div class="d-flex flex-column gap-4">
-      <header class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <!-- Print-only Official Zegel Boleta Letterhead -->
+      <div class="print-only pb-3 mb-2 border-bottom border-2 border-primary">
+        <div class="d-flex justify-content-between align-items-end">
+          <div>
+            <div class="text-uppercase fw-bold small text-primary">ZEGEL · ESCUELA DE TECNOLOGÍA</div>
+            <h1 class="h4 fw-bold mb-1">Boleta Oficial de Calificaciones</h1>
+            @if (currentUser(); as u) {
+              <div class="small">
+                <strong>{{ u.user_code || '#' + u.id }}</strong> &middot; {{ u.name }}
+                @if (u.career) {
+                  &middot; {{ u.career }}
+                }
+              </div>
+            }
+          </div>
+          <div class="text-end small text-muted">
+            <div>Ciclo: <strong>{{ cycleFilter() === 'all' ? 'Todos' : cycleFilter() }}</strong></div>
+            <div>Emisión: {{ today | date: 'dd/MM/yyyy' }}</div>
+          </div>
+        </div>
+      </div>
+
+      <header class="d-flex justify-content-between align-items-center flex-wrap gap-3 no-print">
         <div>
           <h1 class="h3 fw-bold mb-1">Historial y Boleta de Notas</h1>
           <p class="text-muted small mb-0">
@@ -92,7 +114,7 @@ import { CourseService } from '../../../core/services/course.service';
       </div>
 
       <div class="glass-card p-3 p-md-4">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3 no-print">
           <div class="d-flex align-items-center gap-2">
             <label for="cycleFilterSelect" class="small fw-semibold text-muted">Ciclo:</label>
             <select
@@ -217,6 +239,7 @@ export class CourseHistoryComponent implements OnInit {
   private readonly authService = inject(AuthService);
 
   readonly currentUser = signal(this.authService.getCurrentUser());
+  readonly today = new Date();
   readonly history = signal<EnrollmentHistory[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -302,7 +325,7 @@ export class CourseHistoryComponent implements OnInit {
         ].join(','),
       ),
     ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

@@ -74,6 +74,16 @@ try {
         handleGetStudentCourseView($pdo, (int) $matches[1]);
     }
 
+    // POST /api/courses/{id}/sessions
+    if ($method === 'POST' && preg_match('#^/api/courses/(\d+)/sessions$#', $path, $matches)) {
+        handleCreateCourseSession($pdo, (int) $matches[1]);
+    }
+
+    // DELETE /api/courses/{id}/sessions/{sessionId}
+    if ($method === 'DELETE' && preg_match('#^/api/courses/(\d+)/sessions/(\d+)$#', $path, $matches)) {
+        handleDeleteCourseSession($pdo, (int) $matches[1], (int) $matches[2]);
+    }
+
     // GET /api/courses/{id}/attendance | PUT /api/courses/{id}/attendance
     if (preg_match('#^/api/courses/(\d+)/attendance$#', $path, $matches)) {
         $courseId = (int) $matches[1];

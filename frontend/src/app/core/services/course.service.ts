@@ -8,6 +8,7 @@ import {
   CourseAttendanceResponse,
   CourseDetail,
   CoursePayload,
+  CourseSession,
   StudentCourseView,
 } from '../models/course.model';
 import { EnrollmentHistory } from '../models/enrollment.model';
@@ -101,10 +102,32 @@ export class CourseService {
       .pipe(catchError((error) => throwError(() => error)));
   }
 
-  getCourseAttendance(courseId: number, date: string): Observable<CourseAttendanceResponse> {
-    const params = new HttpParams().set('date', date);
+  getCourseAttendance(courseId: number, date?: string): Observable<CourseAttendanceResponse> {
+    let params = new HttpParams();
+    if (date) {
+      params = params.set('date', date);
+    }
     return this.http
       .get<CourseAttendanceResponse>(`${this.apiUrl}/courses/${courseId}/attendance`, { params })
+      .pipe(catchError((error) => throwError(() => error)));
+  }
+
+  createCourseSession(
+    courseId: number,
+    sessionDate: string,
+    topic: string,
+  ): Observable<CourseSession> {
+    return this.http
+      .post<CourseSession>(`${this.apiUrl}/courses/${courseId}/sessions`, {
+        session_date: sessionDate,
+        topic,
+      })
+      .pipe(catchError((error) => throwError(() => error)));
+  }
+
+  deleteCourseSession(courseId: number, sessionId: number): Observable<void> {
+    return this.http
+      .delete<void>(`${this.apiUrl}/courses/${courseId}/sessions/${sessionId}`)
       .pipe(catchError((error) => throwError(() => error)));
   }
 

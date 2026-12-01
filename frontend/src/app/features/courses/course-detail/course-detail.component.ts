@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -7,7 +7,9 @@ import {
   CourseAttendanceRecord,
   CourseDetail,
   CourseEnrolledStudent,
+  CourseSession,
 } from '../../../core/models/course.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { CourseService } from '../../../core/services/course.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { HighlightStatusDirective } from '../../../shared/directives/highlight-status.directive';
@@ -18,7 +20,7 @@ type CourseTab = 'students' | 'attendance' | 'modules';
 @Component({
   selector: 'app-course-detail',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, RouterLink, CourseStatusPipe, HighlightStatusDirective],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, CourseStatusPipe, HighlightStatusDirective],
   template: `
     <div class="d-flex flex-column gap-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -54,12 +56,12 @@ type CourseTab = 'students' | 'attendance' | 'modules';
           </button>
         </div>
       } @else if (course(); as c) {
-        <!-- Course Sub-sections Tabs -->
-        <div class="d-flex flex-wrap gap-2" role="tablist" aria-label="Subsecciones del curso">
+        <!-- Course Sub-sections Segmented Tabs (Soft Bento + Violet) -->
+        <div class="course-tabs-bar d-inline-flex flex-wrap gap-2" role="tablist" aria-label="Subsecciones del curso">
           <button
             type="button"
             role="tab"
-            class="filter-pill"
+            class="course-tab-btn"
             [class.active]="activeTab() === 'students'"
             (click)="activeTab.set('students')"
           >
@@ -68,7 +70,7 @@ type CourseTab = 'students' | 'attendance' | 'modules';
           <button
             type="button"
             role="tab"
-            class="filter-pill"
+            class="course-tab-btn"
             [class.active]="activeTab() === 'attendance'"
             (click)="switchToAttendance()"
           >
@@ -77,7 +79,7 @@ type CourseTab = 'students' | 'attendance' | 'modules';
           <button
             type="button"
             role="tab"
-            class="filter-pill"
+            class="course-tab-btn"
             [class.active]="activeTab() === 'modules'"
             (click)="activeTab.set('modules')"
           >
@@ -92,7 +94,7 @@ type CourseTab = 'students' | 'attendance' | 'modules';
               <div>
                 <h2 class="h5 fw-bold mb-0">Alumnos Matriculados y Calificaciones</h2>
                 <p class="small text-muted mb-0">
-                  Registra la nota final (0–20) y marca el estado para cerrar el ciclo del alumno.
+                  Ingresa una nota final (0–20) para habilitar el guardado y cerrar el ciclo del alumno.
                 </p>
               </div>
               <span class="badge rounded-pill text-bg-light border">
@@ -156,7 +158,7 @@ type CourseTab = 'students' | 'attendance' | 'modules';
                             class="form-control form-control-sm tabular-nums"
                             [ngModel]="stu.final_grade"
                             (ngModelChange)="onGradeInput(stu, $event)"
-                            placeholder="—"
+                            placeholder="0–20"
                           />
                         </td>
                         <td>
@@ -173,7 +175,15 @@ type CourseTab = 'students' | 'attendance' | 'modules';
                           <button
                             type="button"
                             class="btn btn-sm btn-ink px-3"
-                            [disabled]="savingEnrollmentId() === stu.enrollment_id"
+                            [disabled]="
+                              savingEnrollmentId() === stu.enrollment_id ||
+                              stu.final_grade === null
+                            "
+                            [title]="
+                              stu.final_grade === null
+                                ? 'Ingresa una calificación para guardar'
+                                : 'Guardar calificación'
+                            "
                             (click)="saveGrade(stu)"
                           >
                             @if (savingEnrollmentId() === stu.enrollment_id) {
@@ -197,56 +207,107 @@ type CourseTab = 'students' | 'attendance' | 'modules';
           <div class="glass-card p-3 p-md-4">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
               <div>
-                <h2 class="h5 fw-bold mb-0">Registro de Asistencia por Sesión</h2>
+                <h2 class="h5 fw-bold mb-0">Registro de Asistencia</h2>
                 <p class="small text-muted mb-0">
-                  Selecciona la fecha de clase y marca la asistencia de tus alumnos activos.
+                  {{
+                    isAdmin
+                      ? 'Programa las sesiones del curso y gestiona la asistencia por fecha.'
+                      : 'Selecciona una sesión programada por administración para marcar la asistencia.'
+                  }}
                 </p>
               </div>
 
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <input
-                  type="date"
-                  class="form-control form-control-sm"
-                  style="width: auto;"
-                  [ngModel]="attendanceDate()"
-                  (ngModelChange)="onAttendanceDateChange($event)"
-                />
-                <button
-                  type="button"
-                  class="btn btn-ink btn-sm px-3"
-                  [disabled]="savingAttendance() || attendanceRecords().length === 0"
-                  (click)="saveAttendance()"
-                >
-                  @if (savingAttendance()) {
-                    <span class="spinner-border spinner-border-sm me-1"></span>
-                  } @else {
-                    <i class="bi bi-check2-circle me-1"></i>
-                  }
-                  Guardar asistencia
-                </button>
-              </div>
-            </div>
+              @if (attendanceSessions().length > 0) {
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <select
+                    class="form-select form-select-sm"
+                    style="min-width: 250px;"
+                    aria-label="Seleccionar sesión programada"
+                    [ngModel]="attendanceDate()"
+                    (ngModelChange)="onAttendanceDateChange($event)"
+                  >
+                    @for (sess of attendanceSessions(); track sess.id) {
+                      <option [value]="sess.session_date">
+                        {{ sess.session_date | date: 'dd/MM/yyyy' }} — {{ sess.topic }}
+                      </option>
+                    }
+                  </select>
 
-            @if (attendanceSessions().length > 0) {
-              <div class="d-flex align-items-center flex-wrap gap-2 mb-3 small">
-                <span class="text-muted fw-semibold">Sesiones recientes:</span>
-                @for (sess of attendanceSessions(); track sess) {
                   <button
                     type="button"
-                    class="filter-pill py-1 px-2"
-                    [class.active]="attendanceDate() === sess"
-                    (click)="onAttendanceDateChange(sess)"
+                    class="btn btn-ink btn-sm px-3"
+                    [disabled]="savingAttendance() || attendanceRecords().length === 0 || !attendanceDate()"
+                    (click)="saveAttendance()"
                   >
-                    {{ sess }}
+                    @if (savingAttendance()) {
+                      <span class="spinner-border spinner-border-sm me-1"></span>
+                    } @else {
+                      <i class="bi bi-check2-circle me-1"></i>
+                    }
+                    Guardar asistencia
                   </button>
-                }
+                </div>
+              }
+            </div>
+
+            <!-- Admin-only Session Scheduler -->
+            @if (isAdmin) {
+              <div class="p-3 rounded-4 mb-3" style="background: var(--zegel-bento-bg); border: 1px solid var(--zegel-border);">
+                <div class="small fw-bold mb-2">
+                  <i class="bi bi-calendar-plus me-1 text-primary"></i>Programar nueva sesión (Solo Administrador)
+                </div>
+                <div class="row g-2 align-items-center">
+                  <div class="col-12 col-md-3">
+                    <input
+                      type="date"
+                      class="form-control form-control-sm"
+                      [ngModel]="newSessionDate()"
+                      (ngModelChange)="newSessionDate.set($event)"
+                    />
+                  </div>
+                  <div class="col-12 col-md-6">
+                    <input
+                      type="text"
+                      class="form-control form-control-sm"
+                      [ngModel]="newSessionTopic()"
+                      (ngModelChange)="newSessionTopic.set($event)"
+                      placeholder="Tema de la sesión (ej. Sesión 5: Pruebas unitarias)"
+                    />
+                  </div>
+                  <div class="col-12 col-md-3 d-grid">
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      [disabled]="creatingSession() || !newSessionDate()"
+                      (click)="createSession()"
+                    >
+                      @if (creatingSession()) {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                      } @else {
+                        <i class="bi bi-plus-lg me-1"></i>
+                      }
+                      Programar sesión
+                    </button>
+                  </div>
+                </div>
               </div>
             }
 
             @if (loadingAttendance()) {
               <div class="text-center py-5 text-muted">
                 <div class="spinner-border text-primary mb-2" role="status"></div>
-                <div>Cargando lista de asistencia...</div>
+                <div>Cargando sesiones y lista de asistencia...</div>
+              </div>
+            } @else if (attendanceSessions().length === 0) {
+              <div class="text-center py-5 text-muted">
+                <i class="bi bi-calendar-event fs-1 d-block mb-2 opacity-50"></i>
+                <p class="mb-0">
+                  {{
+                    isAdmin
+                      ? 'Aún no hay sesiones programadas para este curso. Programa una arriba.'
+                      : 'El administrador aún no ha programado sesiones para este curso.'
+                  }}
+                </p>
               </div>
             } @else if (attendanceRecords().length === 0) {
               <div class="text-center py-5 text-muted">
@@ -261,7 +322,7 @@ type CourseTab = 'students' | 'attendance' | 'modules';
                       <th>Código</th>
                       <th>Alumno</th>
                       <th class="text-center">% Acumulado</th>
-                      <th class="text-end">Estado de la sesión ({{ attendanceDate() }})</th>
+                      <th class="text-end">Asistencia ({{ attendanceDate() | date: 'dd/MM/yyyy' }})</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -342,14 +403,50 @@ type CourseTab = 'students' | 'attendance' | 'modules';
       }
     </div>
   `,
+  styles: [
+    `
+      .course-tabs-bar {
+        background: var(--zegel-bento-bg);
+        padding: 6px;
+        border-radius: 16px;
+        border: 1px solid var(--zegel-border);
+      }
+
+      .course-tab-btn {
+        border: 1px solid transparent;
+        border-radius: 12px;
+        padding: 8px 16px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        background: #ffffff;
+        color: var(--zegel-ink);
+        transition: all 150ms ease;
+        cursor: pointer;
+      }
+
+      .course-tab-btn:hover:not(.active) {
+        background: var(--zegel-primary-soft);
+        color: var(--zegel-primary);
+        border-color: var(--zegel-primary-border);
+      }
+
+      .course-tab-btn.active {
+        background: var(--zegel-primary);
+        color: #ffffff;
+        box-shadow: 0 6px 16px rgba(108, 99, 255, 0.24);
+      }
+    `,
+  ],
 })
 export class CourseDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly courseService = inject(CourseService);
+  private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
 
   private courseId = 0;
 
+  readonly isAdmin = this.authService.hasRole(['admin']);
   readonly course = signal<CourseDetail | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -357,11 +454,15 @@ export class CourseDetailComponent implements OnInit {
 
   readonly savingEnrollmentId = signal<number | null>(null);
 
-  readonly attendanceDate = signal(new Date().toISOString().slice(0, 10));
+  readonly attendanceDate = signal('');
   readonly attendanceRecords = signal<CourseAttendanceRecord[]>([]);
-  readonly attendanceSessions = signal<string[]>([]);
+  readonly attendanceSessions = signal<CourseSession[]>([]);
   readonly loadingAttendance = signal(false);
   readonly savingAttendance = signal(false);
+
+  readonly newSessionDate = signal(new Date().toISOString().slice(0, 10));
+  readonly newSessionTopic = signal('');
+  readonly creatingSession = signal(false);
 
   readonly courseAverage = computed(() => {
     const c = this.course();
@@ -410,7 +511,11 @@ export class CourseDetailComponent implements OnInit {
   }
 
   saveGrade(stu: CourseEnrolledStudent): void {
-    if (stu.final_grade !== null && (stu.final_grade < 0 || stu.final_grade > 20)) {
+    if (stu.final_grade === null) {
+      this.toast.show('Ingresa una calificación entre 0 y 20 antes de guardar.', 'danger');
+      return;
+    }
+    if (stu.final_grade < 0 || stu.final_grade > 20) {
       this.toast.show('La nota debe estar entre 0 y 20.', 'danger');
       return;
     }
@@ -445,14 +550,38 @@ export class CourseDetailComponent implements OnInit {
 
   loadAttendance(): void {
     this.loadingAttendance.set(true);
-    this.courseService.getCourseAttendance(this.courseId, this.attendanceDate()).subscribe({
-      next: (res) => {
-        this.attendanceRecords.set(res.records);
-        this.attendanceSessions.set(res.sessions);
-        this.loadingAttendance.set(false);
+    this.courseService
+      .getCourseAttendance(this.courseId, this.attendanceDate() || undefined)
+      .subscribe({
+        next: (res) => {
+          this.attendanceDate.set(res.date);
+          this.attendanceRecords.set(res.records);
+          this.attendanceSessions.set(res.sessions);
+          this.loadingAttendance.set(false);
+        },
+        error: () => {
+          this.loadingAttendance.set(false);
+        },
+      });
+  }
+
+  createSession(): void {
+    const date = this.newSessionDate();
+    if (!date || this.creatingSession()) {
+      return;
+    }
+    const topic = this.newSessionTopic().trim() || 'Sesión de clase';
+    this.creatingSession.set(true);
+    this.courseService.createCourseSession(this.courseId, date, topic).subscribe({
+      next: (created) => {
+        this.creatingSession.set(false);
+        this.newSessionTopic.set('');
+        this.attendanceDate.set(created.session_date);
+        this.toast.show('Sesión programada correctamente.', 'success');
+        this.loadAttendance();
       },
       error: () => {
-        this.loadingAttendance.set(false);
+        this.creatingSession.set(false);
       },
     });
   }
@@ -462,24 +591,26 @@ export class CourseDetailComponent implements OnInit {
   }
 
   saveAttendance(): void {
+    const date = this.attendanceDate();
+    if (!date) {
+      return;
+    }
     this.savingAttendance.set(true);
     const payload = this.attendanceRecords().map((r) => ({
       student_id: r.student_id,
       status: r.status,
     }));
-    this.courseService
-      .saveCourseAttendance(this.courseId, this.attendanceDate(), payload)
-      .subscribe({
-        next: () => {
-          this.savingAttendance.set(false);
-          this.toast.show('Asistencia registrada correctamente.', 'success');
-          this.loadAttendance();
-          this.refreshDetailSilently();
-        },
-        error: () => {
-          this.savingAttendance.set(false);
-        },
-      });
+    this.courseService.saveCourseAttendance(this.courseId, date, payload).subscribe({
+      next: () => {
+        this.savingAttendance.set(false);
+        this.toast.show('Asistencia registrada correctamente.', 'success');
+        this.loadAttendance();
+        this.refreshDetailSilently();
+      },
+      error: () => {
+        this.savingAttendance.set(false);
+      },
+    });
   }
 
   private refreshDetailSilently(): void {

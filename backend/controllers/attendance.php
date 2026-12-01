@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // ============================================================================
-// HANDLERS DE ASISTENCIA SEMANAL Y POR CURSO
+// HANDLERS DE ASISTENCIA SEMANAL, SESIONES PROGRAMADAS Y ASISTENCIA POR CURSO
 // ============================================================================
 
 function handleGetWeeklyAttendance(PDO $pdo): never
@@ -31,9 +31,26 @@ function handleGetCourseAttendance(PDO $pdo, int $courseId): never
 {
     assertCourseManageAccess($pdo, $courseId);
 
-    $date = trim((string) ($_GET['date'] ?? date('Y-m-d')));
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-        $date = date('Y-m-d');
+    $sessionsStmt = $pdo->prepare(
+        'SELECT id, session_date, topic
+         FROM course_sessions
+         WHERE course_id = :cid
+         ORDER BY session_date DESC, id DESC'
+    );
+    $sessionsStmt->execute(['cid' => $courseId]);
+    $sessions = array_map(static fn(array $s): array => [
+        'id'           => (int) $s['id'],
+        'session_date' => (string) $s['session_date'],
+        'topic'        => $s['topic'],
+    ], $sessionsStmt->fetchAll());
+
+    $requestedDate = trim((string) ($_GET['date'] ?? ''));
+    $validDates = array_column($sessions, 'session_date');
+
+    if ($requestedDate !== '' && in_array($requestedDate, $validDates, true)) {
+        $date = $requestedDate;
+    } else {
+        $date = $validDates[0] ?? '';
     }
 
     $stuStmt = $pdo->prepare(
@@ -46,15 +63,17 @@ function handleGetCourseAttendance(PDO $pdo, int $courseId): never
     $stuStmt->execute(['cid' => $courseId]);
     $enrolledStudents = $stuStmt->fetchAll();
 
-    $dayStmt = $pdo->prepare(
-        'SELECT student_id, status
-         FROM course_attendance
-         WHERE course_id = :cid AND session_date = :session_date'
-    );
-    $dayStmt->execute(['cid' => $courseId, 'session_date' => $date]);
     $statusByStudent = [];
-    foreach ($dayStmt->fetchAll() as $dr) {
-        $statusByStudent[(int) $dr['student_id']] = $dr['status'];
+    if ($date !== '') {
+        $dayStmt = $pdo->prepare(
+            'SELECT student_id, status
+             FROM course_attendance
+             WHERE course_id = :cid AND session_date = :session_date'
+        );
+        $dayStmt->execute(['cid' => $courseId, 'session_date' => $date]);
+        foreach ($dayStmt->fetchAll() as $dr) {
+            $statusByStudent[(int) $dr['student_id']] = $dr['status'];
+        }
     }
 
     $pctStmt = $pdo->prepare(
@@ -72,16 +91,6 @@ function handleGetCourseAttendance(PDO $pdo, int $courseId): never
         $attended = (int) $pr['attended_sessions'];
         $pctByStudent[(int) $pr['student_id']] = $total > 0 ? round(($attended / $total) * 100, 1) : 100.0;
     }
-
-    $sessionsStmt = $pdo->prepare(
-        'SELECT DISTINCT session_date
-         FROM course_attendance
-         WHERE course_id = :cid
-         ORDER BY session_date DESC
-         LIMIT 15'
-    );
-    $sessionsStmt->execute(['cid' => $courseId]);
-    $sessions = array_map(static fn(array $s): string => (string) $s['session_date'], $sessionsStmt->fetchAll());
 
     $records = array_map(static function (array $s) use ($statusByStudent, $pctByStudent): array {
         $sid = (int) $s['student_id'];
@@ -106,11 +115,20 @@ function handleSaveCourseAttendance(PDO $pdo, int $courseId): never
     assertCourseManageAccess($pdo, $courseId);
     $body = getJsonBody();
 
-    $date = trim((string) ($body['date'] ?? date('Y-m-d')));
+    $date = trim((string) ($body['date'] ?? ''));
     $records = $body['records'] ?? [];
 
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !is_array($records)) {
         jsonResponse(['error' => 'Fecha o lista de asistencia inválida.'], 400);
+    }
+
+    // Verifica que la sesión haya sido programada por el administrador
+    $sessionCheck = $pdo->prepare(
+        'SELECT id FROM course_sessions WHERE course_id = :cid AND session_date = :sdate LIMIT 1'
+    );
+    $sessionCheck->execute(['cid' => $courseId, 'sdate' => $date]);
+    if (!$sessionCheck->fetch()) {
+        jsonResponse(['error' => 'Solo se puede registrar asistencia en sesiones programadas por el administrador.'], 403);
     }
 
     $upsert = $pdo->prepare(
@@ -134,4 +152,64 @@ function handleSaveCourseAttendance(PDO $pdo, int $courseId): never
     }
 
     jsonResponse(['message' => 'Asistencia guardada correctamente.', 'date' => $date]);
+}
+
+function handleCreateCourseSession(PDO $pdo, int $courseId): never
+{
+    $auth = requireRole(['admin']);
+    $course = fetchCourseRow($pdo, $courseId);
+    if ($course === null) {
+        jsonResponse(['error' => 'Curso no encontrado.'], 404);
+    }
+
+    $body = getJsonBody();
+    $sessionDate = trim((string) ($body['session_date'] ?? ''));
+    $topic = trim((string) ($body['topic'] ?? 'Sesión de clase'));
+    if ($topic === '') {
+        $topic = 'Sesión de clase';
+    }
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $sessionDate)) {
+        jsonResponse(['error' => 'Debe indicar una fecha válida (YYYY-MM-DD).'], 400);
+    }
+
+    $dup = $pdo->prepare(
+        'SELECT id FROM course_sessions WHERE course_id = :cid AND session_date = :sdate LIMIT 1'
+    );
+    $dup->execute(['cid' => $courseId, 'sdate' => $sessionDate]);
+    if ($dup->fetch()) {
+        jsonResponse(['error' => 'Ya existe una sesión programada para esa fecha.'], 409);
+    }
+
+    $stmt = $pdo->prepare(
+        'INSERT INTO course_sessions (course_id, session_date, topic, created_by)
+         VALUES (:cid, :sdate, :topic, :creator)'
+    );
+    $stmt->execute([
+        'cid'     => $courseId,
+        'sdate'   => $sessionDate,
+        'topic'   => $topic,
+        'creator' => (int) $auth['sub'],
+    ]);
+
+    jsonResponse([
+        'id'           => (int) $pdo->lastInsertId(),
+        'session_date' => $sessionDate,
+        'topic'        => $topic,
+    ], 201);
+}
+
+function handleDeleteCourseSession(PDO $pdo, int $courseId, int $sessionId): never
+{
+    requireRole(['admin']);
+
+    $stmt = $pdo->prepare('DELETE FROM course_sessions WHERE id = :id AND course_id = :cid');
+    $stmt->execute(['id' => $sessionId, 'cid' => $courseId]);
+
+    if ($stmt->rowCount() === 0) {
+        jsonResponse(['error' => 'Sesión programada no encontrada.'], 404);
+    }
+
+    http_response_code(204);
+    exit;
 }

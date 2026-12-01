@@ -321,13 +321,16 @@ const MENU_ITEMS: NavMenuItem[] = [
             <div class="min-w-0">
               <div class="fw-bold">{{ user.name }}</div>
               <div class="text-muted small text-truncate">{{ user.email }}</div>
-              <span class="role-badge-pill mt-1 d-inline-block">{{ user.role | roleLabel }}</span>
+              <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                @if (user.user_code) {
+                  <span class="badge rounded-pill text-bg-light border">{{ user.user_code }}</span>
+                }
+                <span class="role-badge-pill">{{ user.role | roleLabel }}</span>
+              </div>
+              @if (user.career) {
+                <div class="text-muted small mt-1">{{ user.career }}</div>
+              }
             </div>
-          </div>
-
-          <div class="text-muted small mb-3">
-            Para actualizar la foto de perfil global de prueba, puedes colocar una imagen en
-            <code>frontend/public/images/user-avatar.jpg</code>.
           </div>
 
           <div class="text-end">

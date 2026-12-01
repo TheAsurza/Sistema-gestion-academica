@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CourseStatus } from '../../core/models/course.model';
 import { ReportSummary } from '../../core/models/report.model';
@@ -22,10 +22,26 @@ interface CourseStatusBreakdownRow {
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [DecimalPipe, RoleLabelPipe, CourseStatusPipe, HighlightStatusDirective],
+  imports: [DatePipe, DecimalPipe, RoleLabelPipe, CourseStatusPipe, HighlightStatusDirective],
   template: `
     <div class="d-flex flex-column gap-4">
-      <header class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <!-- Print-only Official Zegel Letterhead -->
+      <div class="print-only pb-3 mb-2 border-bottom border-2 border-primary">
+        <div class="d-flex justify-content-between align-items-end">
+          <div>
+            <div class="text-uppercase fw-bold small text-primary">ZEGEL · ESCUELA DE TECNOLOGÍA</div>
+            <h1 class="h4 fw-bold mb-0">
+              {{ isTeacher ? 'Reporte Oficial de Rendimiento Docente' : 'Reporte Académico Institucional' }}
+            </h1>
+          </div>
+          <div class="text-end small text-muted">
+            <div>Emitido por: <strong>{{ currentUserName }}</strong></div>
+            <div>Fecha: {{ today | date: 'dd/MM/yyyy' }}</div>
+          </div>
+        </div>
+      </div>
+
+      <header class="d-flex justify-content-between align-items-center flex-wrap gap-3 no-print">
         <div>
           <h1 class="h3 fw-bold mb-1">
             {{ isTeacher ? 'Reportes de Mis Cursos' : 'Reportes Académicos y Operativos' }}
@@ -294,6 +310,8 @@ export class ReportsComponent implements OnInit {
   private readonly authService = inject(AuthService);
 
   readonly isTeacher = this.authService.getCurrentUser()?.role === 'profesor';
+  readonly currentUserName = this.authService.getCurrentUser()?.name ?? 'Usuario Zegel';
+  readonly today = new Date();
   readonly summary = signal<ReportSummary | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -364,7 +382,7 @@ export class ReportsComponent implements OnInit {
       ),
     ];
 
-    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

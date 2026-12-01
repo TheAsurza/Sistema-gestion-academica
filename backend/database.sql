@@ -4,6 +4,7 @@ CREATE DATABASE IF NOT EXISTS zegel_cursos_db CHARACTER SET utf8mb4 COLLATE utf8
 USE zegel_cursos_db;
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS course_attendance;
+DROP TABLE IF EXISTS course_sessions;
 DROP TABLE IF EXISTS notices;
 DROP TABLE IF EXISTS attendance_stats;
 DROP TABLE IF EXISTS agenda_events;
@@ -93,7 +94,20 @@ CREATE TABLE notices (
   published_at DATE NOT NULL
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
--- 8. Tabla de Asistencia por Curso y Sesión
+-- 8. Tabla de Sesiones Programadas por Curso (creadas por Admin)
+CREATE TABLE course_sessions (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  course_id INT UNSIGNED NOT NULL,
+  session_date DATE NOT NULL,
+  topic VARCHAR(180) NOT NULL DEFAULT 'Sesión de clase',
+  created_by INT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_course_session_date (course_id, session_date),
+  CONSTRAINT fk_sessions_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_sessions_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+-- 9. Tabla de Asistencia por Curso y Sesión
 CREATE TABLE course_attendance (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   course_id INT UNSIGNED NOT NULL,
@@ -313,6 +327,22 @@ VALUES
   ('Actualización de laboratorios de Desarrollo Web', 'Se habilitaron nuevas estaciones con Node.js 24, Angular CLI y MySQL Server.', 'Soporte TI Zegel', 'Infraestructura', DATE_SUB(CURDATE(), INTERVAL 2 DAY)),
   ('Convocatoria a Hackathon Inter-Sedes 2026', 'Inscribe a tu equipo de 3 integrantes hasta el viernes para participar por becas.', 'Escuela de Tecnología', 'Eventos', DATE_SUB(CURDATE(), INTERVAL 5 DAY)),
   ('Cierre de registro de notas parciales', 'Se recuerda a los docentes registrar las calificaciones y asistencias antes del viernes.', 'Coordinación Docente', 'Académico', DATE_SUB(CURDATE(), INTERVAL 7 DAY));
+
+INSERT INTO course_sessions (course_id, session_date, topic, created_by)
+VALUES
+  (1, DATE_SUB(CURDATE(), INTERVAL 6 DAY), 'Sesión 1: Arquitectura Standalone y Lazy Loading', 1),
+  (1, DATE_SUB(CURDATE(), INTERVAL 4 DAY), 'Sesión 2: Guards e Interceptores HTTP', 1),
+  (1, DATE_SUB(CURDATE(), INTERVAL 2 DAY), 'Sesión 3: Formularios Reactivos y Validadores', 1),
+  (1, CURDATE(), 'Sesión 4: Integración REST y Pruebas', 1),
+  (2, DATE_SUB(CURDATE(), INTERVAL 5 DAY), 'Sesión 1: Normalización y Diseño Relacional', 1),
+  (2, DATE_SUB(CURDATE(), INTERVAL 2 DAY), 'Sesión 2: Transacciones PDO', 1),
+  (2, CURDATE(), 'Sesión 3: Optimización de Consultas', 1),
+  (3, CURDATE(), 'Sesión 1: Contratos RESTful y Seguridad', 1),
+  (4, DATE_SUB(CURDATE(), INTERVAL 3 DAY), 'Sesión 1: Navegación Móvil y Estado', 1),
+  (4, CURDATE(), 'Sesión 2: Consumo de APIs REST', 1),
+  (7, CURDATE(), 'Sesión 1: Prototipado y Pruebas de Usabilidad', 1),
+  (10, CURDATE(), 'Sesión 1: Métricas de Adquisición y Embudos', 1),
+  (12, CURDATE(), 'Sesión 1: Contenedores y CI/CD', 1);
 
 INSERT INTO course_attendance (course_id, student_id, session_date, status)
 VALUES

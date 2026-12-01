@@ -149,8 +149,11 @@ function handleUpdateEnrollmentGrade(PDO $pdo, int $enrollmentId): never
     }
 
     $rawGrade = $body['final_grade'] ?? null;
-    $grade = ($rawGrade === null || $rawGrade === '') ? null : (float) $rawGrade;
-    if ($grade !== null && ($grade < 0.0 || $grade > 20.0)) {
+    if ($rawGrade === null || $rawGrade === '' || !is_numeric($rawGrade)) {
+        jsonResponse(['error' => 'Debe ingresar una calificación numérica entre 0 y 20 antes de guardar.'], 400);
+    }
+    $grade = (float) $rawGrade;
+    if ($grade < 0.0 || $grade > 20.0) {
         jsonResponse(['error' => 'La nota debe estar entre 0 y 20.'], 400);
     }
 
