@@ -277,9 +277,33 @@ select:focus-visible,
     display: block !important;
   }
 
+  .print-watermark {
+    position: fixed;
+    inset: 0;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .print-watermark span {
+    font-size: 4.5rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(108, 99, 255, 0.065);
+    transform: rotate(-32deg);
+    white-space: nowrap;
+    user-select: none;
+  }
+
   .bento-panel,
   .glass-card,
   .elevated-card {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
     box-shadow: none !important;
     border: 1px solid #d5d7e6 !important;
     break-inside: avoid;

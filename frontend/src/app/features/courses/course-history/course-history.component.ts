@@ -12,6 +12,11 @@ import { CourseService } from '../../../core/services/course.service';
   imports: [DatePipe, DecimalPipe, FormsModule, RouterLink],
   template: `
     <div class="d-flex flex-column gap-4">
+      <!-- Print-only Subtle Institutional Watermark -->
+      <div class="print-only print-watermark" aria-hidden="true">
+        <span>ZEGEL · BOLETA OFICIAL</span>
+      </div>
+
       <!-- Print-only Official Zegel Boleta Letterhead -->
       <div class="print-only pb-3 mb-2 border-bottom border-2 border-primary">
         <div class="d-flex justify-content-between align-items-end">
