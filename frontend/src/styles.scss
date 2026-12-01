@@ -237,7 +237,8 @@ select:focus-visible,
   }
 }
 
-.print-only {
+.print-only,
+.print-watermark {
   display: none !important;
 }
 
@@ -245,6 +246,11 @@ select:focus-visible,
   @page {
     size: A4;
     margin: 14mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   body {
@@ -284,18 +290,28 @@ select:focus-visible,
     align-items: center;
     justify-content: center;
     pointer-events: none;
-    z-index: 0;
+    z-index: 999;
   }
 
-  .print-watermark span {
-    font-size: 4.5rem;
-    font-weight: 800;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: rgba(108, 99, 255, 0.065);
-    transform: rotate(-32deg);
-    white-space: nowrap;
+  .print-watermark-inner {
+    text-align: center;
+    transform: rotate(-28deg);
     user-select: none;
+    color: rgba(108, 99, 255, 0.085);
+  }
+
+  .print-watermark-inner .wm-brand {
+    font-size: 4.4rem;
+    font-weight: 800;
+    letter-spacing: 0.22em;
+    line-height: 1;
+  }
+
+  .print-watermark-inner .wm-sub {
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.34em;
+    margin-top: 6px;
   }
 
   .bento-panel,
@@ -307,5 +323,10 @@ select:focus-visible,
     box-shadow: none !important;
     border: 1px solid #d5d7e6 !important;
     break-inside: avoid;
+  }
+
+  .table,
+  .table > :not(caption) > * > * {
+    background-color: transparent !important;
   }
 }

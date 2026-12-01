@@ -26,8 +26,11 @@ interface CourseStatusBreakdownRow {
   template: `
     <div class="d-flex flex-column gap-4">
       <!-- Print-only Subtle Institutional Watermark -->
-      <div class="print-only print-watermark" aria-hidden="true">
-        <span>ZEGEL · REPORTE OFICIAL</span>
+      <div class="print-watermark" aria-hidden="true">
+        <div class="print-watermark-inner">
+          <div class="wm-brand">ZEGEL</div>
+          <div class="wm-sub">REPORTE OFICIAL</div>
+        </div>
       </div>
 
       <!-- Print-only Official Zegel Letterhead -->

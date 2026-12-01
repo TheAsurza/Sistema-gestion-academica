@@ -13,8 +13,11 @@ import { CourseService } from '../../../core/services/course.service';
   template: `
     <div class="d-flex flex-column gap-4">
       <!-- Print-only Subtle Institutional Watermark -->
-      <div class="print-only print-watermark" aria-hidden="true">
-        <span>ZEGEL · BOLETA OFICIAL</span>
+      <div class="print-watermark" aria-hidden="true">
+        <div class="print-watermark-inner">
+          <div class="wm-brand">ZEGEL</div>
+          <div class="wm-sub">BOLETA OFICIAL</div>
+        </div>
       </div>
 
       <!-- Print-only Official Zegel Boleta Letterhead -->
