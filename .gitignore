@@ -1,4 +1,5 @@
 .superpowers/
+.frontend-slides/
 docs/
 *.pdf
 frontend/.vscode/
